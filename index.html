@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بورس‌یار | دیده‌بان بازار</title>
+<style>
+:root{--bg:#0b1220;--panel:#121d30;--panel2:#17243a;--line:#263750;--txt:#e8eef8;--muted:#93a4bd;--green:#25c28a;--red:#f16d75;--gold:#e9b95c;--blue:#6ca9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:Tahoma,Arial,sans-serif}
+header{padding:22px max(16px,calc((100% - 1250px)/2));background:#101b2c;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:23px;margin:0 0 7px}.sub{color:var(--muted);font-size:12px}.wrap{max-width:1250px;margin:22px auto;padding:0 16px}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,input,select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding:10px 12px;border-radius:9px;font:inherit}button{cursor:pointer;background:#245caa;border:0}button:disabled{opacity:.5}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.card{background:var(--panel);border:1px solid var(--line);padding:16px;border-radius:13px}.label{font-size:12px;color:var(--muted)}.value{font-size:22px;font-weight:bold;margin-top:8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}.panelhead{padding:15px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.filters{display:flex;gap:8px;flex-wrap:wrap}.filters input{min-width:170px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:900px}th,td{text-align:right;padding:12px 13px;border-bottom:1px solid #223149;font-size:12px;white-space:nowrap}th{color:var(--muted);font-weight:normal;background:#111c2d;position:sticky;top:0}tr:hover{background:#17253a}.sym{font-weight:bold;font-size:14px}.pos{color:var(--green)}.neg{color:var(--red)}.score{font-weight:bold;color:var(--gold)}.pill{font-size:11px;border:1px solid var(--line);border-radius:30px;padding:5px 8px;color:var(--muted)}
+.status{font-size:12px;color:var(--muted)}.error{padding:18px;color:var(--red);line-height:2}.foot{padding:14px;color:var(--muted);font-size:11px;line-height:2}.loading{padding:30px;text-align:center;color:var(--muted)}
+@media(max-width:800px){.cards{grid-template-columns:repeat(2,1fr)}h1{font-size:19px}.wrap{margin:14px auto}}
+@media(max-width:420px){.cards{grid-template-columns:1fr 1fr}.value{font-size:18px}}
+</style></head>
+<body>
+<header><div><h1>📈 بورس‌یار</h1><div class="sub">دیده‌بان هوشمند بورس و فرابورس · نسخه آزمایشی ۱</div></div>
+<div class="actions"><span id="status" class="status">در انتظار دریافت داده…</span><button id="refresh">به‌روزرسانی داده‌ها</button></div></header>
+<main class="wrap">
+<section class="cards">
+<div class="card"><div class="label">نمادهای دریافتی</div><div class="value" id="count">—</div></div>
+<div class="card"><div class="label">نمادهای دارای خالص خرید حقیقی مثبت</div><div class="value pos" id="positive">—</div></div>
+<div class="card"><div class="label">نمادهای با امتیاز ۶۰ به بالا</div><div class="value" id="candidates">—</div></div>
+<div class="card"><div class="label">زمان آخرین دریافت</div><div class="value" style="font-size:14px" id="updated">—</div></div>
+</section>
+<section class="panel">
+<div class="panelhead"><div><b>غربال‌گر کل بازار</b><div class="sub" style="margin-top:5px">مرتب‌سازی بر اساس امتیاز آزمایشی و ارزش معاملات</div></div>
+<div class="filters"><input id="search" placeholder="جستجوی نماد یا نام شرکت"><select id="filter"><option value="all">همه نمادها</option><option value="positive">خالص خرید حقیقی مثبت</option><option value="power">قدرت خریدار بالای ۱٫۵</option><option value="score">امتیاز ۶۰ به بالا</option></select></div></div>
+<div id="tablebox" class="loading">در حال اتصال به TSETMC…</div>
+<div class="foot">قیمت‌ها و ارزش معاملات از منبع بازار دریافت می‌شوند. امتیاز فعلی صرفاً غربال اولیه است؛ تا زمانی که تاریخچه چندروزه و کنترل کیفیت داده فعال نشده، آن را سیگنال خرید تلقی نکنید. واحد قیمت/ارزش در API ممکن است ریال باشد.</div>
+</section></main>
+<script>
+let data=[];
+const fmt=(n)=>n==null||!isFinite(n)?"—":new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}).format(n);
+const money=(n)=>!n?"—":fmt(n/1e10)+" میلیارد تومان";
+function render(){
+ const q=document.getElementById('search').value.trim().toLowerCase(), f=document.getElementById('filter').value;
+ let rows=data.filter(x=>(!q||(x.symbol||'').toLowerCase().includes(q)||(x.name||'').toLowerCase().includes(q)));
+ if(f==='positive')rows=rows.filter(x=>x.net_real_money_irr>0);
+ if(f==='power')rows=rows.filter(x=>x.buyer_power>1.5);
+ if(f==='score')rows=rows.filter(x=>x.score>=60);
+ if(!rows.length){document.getElementById('tablebox').innerHTML='<div class="loading">نمادی مطابق فیلتر پیدا نشد.</div>';return}
+ let html='<div class="tablewrap"><table><thead><tr><th>نماد</th><th>آخرین قیمت</th><th>درصد آخرین</th><th>درصد پایانی</th><th>ارزش معامله</th><th>حجم</th><th>قدرت خریدار</th><th>خالص خرید حقیقی*</th><th>امتیاز</th><th>نشانه‌ها</th></tr></thead><tbody>';
+ for(const x of rows.slice(0,500)){
+  html+=`<tr><td><div class="sym">${x.symbol||'—'}</div><div class="sub">${x.name||''}</div></td><td>${fmt(x.last)}</td><td class="${x.last_pct>=0?'pos':'neg'}">${fmt(x.last_pct)}٪</td><td class="${x.close_pct>=0?'pos':'neg'}">${fmt(x.close_pct)}٪</td><td>${money(x.value_irr)}</td><td>${fmt(x.volume)}</td><td>${x.buyer_power?fmt(x.buyer_power):'—'}</td><td class="${x.net_real_money_irr>=0?'pos':'neg'}">${x.net_real_money_irr?money(x.net_real_money_irr):'—'}</td><td class="score">${fmt(x.score)}</td><td>${(x.reasons||[]).slice(0,2).join('، ')||'داده ناکافی'}</td></tr>`;
+ }
+ html+='</tbody></table></div>';document.getElementById('tablebox').innerHTML=html;
+}
+async function load(force=false){
+ const btn=document.getElementById('refresh');btn.disabled=true;document.getElementById('status').textContent='در حال دریافت…';
+ try{
+  const r=await fetch('/api/market'+(force?'?force=true':''));const j=await r.json();if(!r.ok)throw new Error(j.detail?.message||j.detail||'خطای دریافت');
+  data=j.items||[];document.getElementById('count').textContent=fmt(j.count);
+  document.getElementById('positive').textContent=fmt(data.filter(x=>x.net_real_money_irr>0).length);
+  document.getElementById('candidates').textContent=fmt(data.filter(x=>x.score>=60).length);
+  document.getElementById('updated').textContent=new Date(j.updated_at).toLocaleString('fa-IR');
+  document.getElementById('status').textContent=(j.stale?'داده قدیمی / خطای منبع':(j.cached?'داده ذخیره‌شده':'اتصال برقرار'))+(j.error?' · '+j.error:'');
+  render();
+ }catch(e){document.getElementById('status').textContent='اتصال ناموفق';document.getElementById('tablebox').innerHTML='<div class="error">دریافت داده از TSETMC ناموفق بود.<br>'+String(e.message)+'<br>اگر سرور خارج از ایران باشد، ممکن است IP آن از سمت منبع محدود شده باشد. در این صورت باید لایه دریافت داده روی سرور/اتصال مجاز داخل ایران اجرا شود.</div>';}
+ finally{btn.disabled=false}
+}
+document.getElementById('refresh').onclick=()=>load(true);
+document.getElementById('search').oninput=render;document.getElementById('filter').onchange=render;
+load();setInterval(()=>load(false),30000);
+</script></body></html>

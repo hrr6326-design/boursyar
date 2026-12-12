@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: boursyar-v1
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: CACHE_SECONDS
+        value: "20"
+      - key: HTTP_TIMEOUT
+        value: "15"
