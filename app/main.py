@@ -86,22 +86,81 @@ def normalize(row: dict) -> dict:
         "source_fields": sorted(row.keys())
     }
 
+
 def fetch_marketwatch():
     url = f"{BASE}/ClosingPrice/GetMarketWatch"
-    params = [("market", "0"), ("withBestLimits", "false"), ("hEven", "0"), ("RefID", "0")]
-    for i, paper_type in enumerate(range(1, 10)):
-        params.append((f"paperTypes[{i}]", str(paper_type)))
-    response = _session.get(url, params=params, timeout=TIMEOUT)
+
+    params = {
+        "market": "0",
+        "industrialGroup": "",
+        "withBestLimits": "true",
+        "showTraded": "false",
+        "hEven": "0",
+        "RefID": "0",
+    }
+
+    for i in range(9):
+        params[f"paperTypes[{i}]"] = str(i + 1)
+
+    headers = {
+        "User-Agent": UA,
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Origin": "https://www.tsetmc.com",
+        "Referer": "https://www.tsetmc.com/",
+    }
+
+    response = _session.get(
+        url,
+        params=params,
+        headers=headers,
+        timeout=TIMEOUT
+    )
+
     response.raise_for_status()
+
     try:
         payload = response.json()
     except Exception as exc:
-        raise RuntimeError("پاسخ TSETMC JSON معتبر نیست؛ احتمال محدودیت دسترسی یا تغییر API وجود دارد.") from exc
-    rows = unwrap(payload, "marketwatch", "marketWatch", "marketWatchDto")
-    if not rows:
-        raise RuntimeError("پاسخ دریافت شد اما ردیف نمادها پیدا نشد؛ ساختار پاسخ API ممکن است تغییر کرده باشد.")
-    items = [normalize(r) for r in rows if isinstance(r, dict)]
-    items = [x for x in items if x["symbol"]]
+        raise RuntimeError(
+            f"TSETMC JSON نامعتبر برگرداند. "
+            f"HTTP={response.status_code}"
+        ) from exc
+
+    if isinstance(payload, dict):
+        rows = payload.get("marketwatch", [])
+    elif isinstance(payload, list):
+        rows = payload
+    else:
+        rows = []
+
+    if not isinstance(rows, list) or not rows:
+        keys = list(payload.keys()) if isinstance(payload, dict) else []
+        raise RuntimeError(
+            f"فهرست نمادها خالی است. "
+            f"HTTP={response.status_code}, "
+            f"Response keys={keys}, "
+            f"URL={response.url}"
+        )
+
+    items = []
+
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+
+        item = normalize(row)
+
+        if item["symbol"]:
+            items.append(item)
+
+    if not items:
+        sample_keys = list(rows[0].keys()) if rows else []
+        raise RuntimeError(
+            f"ردیف دریافت شد اما نماد استخراج نشد. "
+            f"Sample fields={sample_keys}"
+        )
+
     return items
 
 def get_market(force=False):
