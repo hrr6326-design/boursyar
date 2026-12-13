@@ -52,9 +52,10 @@ def unwrap(payload, *keys):
     return []
 
 def normalize(row: dict) -> dict:
-    symbol = str(pick(row, "lVal18AFC", "symbol", "Symbol", "instrumentName", "instrumentTitle", default="")).strip()
-    name = str(pick(row, "lVal30", "name", "Name", "instrumentName", default=symbol)).strip()
-    ins = str(pick(row, "insCode", "InsCode", "instrumentCode", "inscode", default=""))
+    
+symbol = str(pick(row, "lva", "lVal18AFC", "symbol", "Symbol", default="")).strip()
+name = str(pick(row, "lvc", "lVal30", "name", "Name", default=symbol)).strip()
+ins = str(pick(row, "insCode", "InsCode", "instrumentCode", "inscode", default=""))
     last = num(pick(row, "pDrCotVal", "pl", "lastPrice", "last", "LastPrice"))
     close = num(pick(row, "pClosing", "pc", "closingPrice", "close", "ClosingPrice"))
     yesterday = num(pick(row, "priceYesterday", "py", "yesterdayPrice", "yesterday"))
